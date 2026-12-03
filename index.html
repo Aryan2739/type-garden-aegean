@@ -527,6 +527,7 @@
     <div data-tg="ctrls">
       <div data-tg="pal" id="tg-pal"></div>
       <button type="button" data-tg="btn" id="tg-png">PNG</button>
+      <button type="button" data-tg="btn" id="tg-mp4">MP4</button>
       <button type="button" data-tg="btn" id="tg-svg">SVG</button>
     </div>
   </div>
@@ -818,7 +819,9 @@
         });
       });
 
+      this.mp4Btn = document.getElementById('tg-mp4');
       document.getElementById('tg-png').addEventListener('click', () => { this.savePNG(); this.refocus(); });
+      this.mp4Btn.addEventListener('click', () => { this.saveMP4(); this.refocus(); });
       document.getElementById('tg-svg').addEventListener('click', () => { this.saveSVG(); this.refocus(); });
 
       this.pTextEl.addEventListener('input', e => this.upd({ text: e.target.value }));
@@ -1981,7 +1984,7 @@
       }
       this.letters = this.letters.filter(l => !(l.dead && now - l.dead > 300));
       this.liveStep(now, dt);
-      this.paint(now, true, dt);
+      this.paint(now, !this._recType, dt);
     }
     pal() {
       const p = this.PAL[this.state.palette] || this.PAL[0];
@@ -2330,6 +2333,27 @@
     savePNG() {
       this.paint(performance.now(), false, 0);
       this.cvEl.toBlob(b => b && this.dl(b, 'aegean-garden.png'));
+    }
+    async saveMP4() {
+      if (!this.vmime || this._recType) return;
+      this._recType = true;
+      if (this.mp4Btn) { this.mp4Btn.disabled = true; this.mp4Btn.textContent = 'MP4…'; }
+      try {
+        const stream = this.cvEl.captureStream(30);
+        const rec = new MediaRecorder(stream, { mimeType: this.vmime, videoBitsPerSecond: 12e6 });
+        const chunks = [];
+        rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+        const done = new Promise(r => { rec.onstop = r; });
+        rec.start();
+        await new Promise(r => setTimeout(r, 3000));
+        rec.stop();
+        await done;
+        const ext = this.vmime.includes('mp4') ? 'mp4' : 'webm';
+        this.dl(new Blob(chunks, { type: this.vmime.split(';')[0] }), `aegean-garden.${ext}`);
+      } finally {
+        this._recType = false;
+        if (this.mp4Btn) { this.mp4Btn.disabled = false; this.mp4Btn.textContent = 'MP4'; }
+      }
     }
     savePosterPNG() {
       if (!this.P) return;
