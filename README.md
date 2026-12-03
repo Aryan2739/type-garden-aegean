@@ -4,7 +4,7 @@
 [![Single File](https://img.shields.io/badge/Zero%20Build-Single%20HTML-C89D54?style=for-the-badge)](#)
 [![HTML5 Canvas](https://img.shields.io/badge/HTML5-Canvas%20%2B%20Vanilla%20JS-0F0D0C?style=for-the-badge)](#)
 
-An interactive classical Greek botanical typography generator built in a single self-contained HTML file (HTML5 Canvas + vanilla JavaScript, zero build step).
+An interactive classical botanical typography generator built in a single self-contained HTML file (HTML5 Canvas + vanilla JavaScript, zero build step).
 
 Every keystroke grows **olive vines**, **Aegean rosettes**, **classical anthemia (palmettes)**, and **Ionic volute curls** out of the letters, framed by a **Greek Key (Meander)** border.
 
