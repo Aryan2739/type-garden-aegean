@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Type Garden — Aegean Edition</title>
+<meta name="description" content="Interactive classical Greek botanical typography generator. Type to grow olive vines, Aegean rosettes, and butterflies. Export PNG, SVG, or MP4.">
+<meta property="og:title" content="Type Garden — Aegean Edition">
+<meta property="og:description" content="Type to grow classical Greek botanicals out of every letter. Space cuts, Backspace withers, click to summon a Psyche butterfly.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aryan2739.github.io/type-garden-aegean/">
+<meta property="og:image" content="https://aryan2739.github.io/type-garden-aegean/og-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Type Garden — Aegean Edition">
+<meta name="twitter:description" content="Interactive Greek-art botanical typography generator in one self-contained HTML file.">
+<meta name="twitter:image" content="https://aryan2739.github.io/type-garden-aegean/og-preview.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -526,6 +536,7 @@
     </div>
     <div data-tg="ctrls">
       <div data-tg="pal" id="tg-pal"></div>
+      <button type="button" data-tg="btn" id="tg-share">SHARE</button>
       <button type="button" data-tg="btn" id="tg-png">PNG</button>
       <button type="button" data-tg="btn" id="tg-mp4">MP4</button>
       <button type="button" data-tg="btn" id="tg-svg">SVG</button>
@@ -726,6 +737,17 @@
 
       this.buildDOM();
       this.bindEvents();
+
+      const params = new URLSearchParams(location.search);
+      const pIdx = parseInt(params.get('p'), 10);
+      if (!Number.isNaN(pIdx) && pIdx >= 0 && pIdx < this.PAL.length) {
+        this.state.palette = pIdx;
+      }
+      const sharedText = params.get('t');
+      const initText = (sharedText != null ? sharedText : 'olympus').slice(0, 40);
+      this._isDemo = sharedText == null;
+      if (sharedText != null) this.state.text = initText;
+
       this.buildPoster();
       this.syncUI();
 
@@ -734,6 +756,16 @@
         this.frame();
       };
       loop();
+
+      if (initText) {
+        this._demoTimers = [];
+        [...initText].forEach((ch, idx) => {
+          const tid = setTimeout(() => {
+            if (this.state.mode === 'type') this.add(ch, performance.now());
+          }, 260 + idx * 145);
+          this._demoTimers.push(tid);
+        });
+      }
 
       if (!this.touch) setTimeout(() => this.inpEl && this.inpEl.focus({ preventScroll: true }), 50);
     }
@@ -819,7 +851,9 @@
         });
       });
 
+      this.shareBtn = document.getElementById('tg-share');
       this.mp4Btn = document.getElementById('tg-mp4');
+      this.shareBtn.addEventListener('click', e => { e.stopPropagation(); this.shareLink(); this.refocus(); });
       document.getElementById('tg-png').addEventListener('click', () => { this.savePNG(); this.refocus(); });
       this.mp4Btn.addEventListener('click', () => { this.saveMP4(); this.refocus(); });
       document.getElementById('tg-svg').addEventListener('click', () => { this.saveSVG(); this.refocus(); });
@@ -1590,11 +1624,11 @@
       if (p === 0 && old[0] === S && old.length > 1) dels -= 1;
       const now = performance.now();
       this.lastKey = now;
-      for (let i = 0; i < dels; i++) this.wither(now);
+      for (let i = 0; i < dels; i++) { this.stopDemo(false); this.wither(now); }
       for (const ch of cur.slice(p)) {
         if (ch === S) continue;
-        if (ch.charCodeAt(0) === 10) { this.letters = []; this.layout(); }
-        else this.add(ch, now);
+        if (ch.charCodeAt(0) === 10) { this.stopDemo(false); this.letters = []; this.layout(); }
+        else { this.stopDemo(true); this.add(ch, now); }
       }
       if (this.composing) this.iv = cur;
       else { el.value = S; this.iv = S; }
@@ -1615,6 +1649,7 @@
       const A = this.letters.filter(l => !l.dead), last = A[A.length - 1];
       if (e.key === 'Backspace') {
         e.preventDefault();
+        this.stopDemo(false);
         this.mark();
         if (!last) return;
         last.dead = now;
@@ -1625,6 +1660,7 @@
       }
       if (e.key === 'Enter') {
         e.preventDefault();
+        this.stopDemo(false);
         this.mark();
         this.letters = [];
         this.layout();
@@ -1632,8 +1668,37 @@
       }
       if (e.key.length !== 1) return;
       e.preventDefault();
+      this.stopDemo(true);
       this.mark();
       this.add(e.key, now);
+    }
+    stopDemo(clearIfDemo) {
+      if (this._demoTimers) {
+        this._demoTimers.forEach(t => clearTimeout(t));
+        this._demoTimers = null;
+      }
+      if (clearIfDemo && this._isDemo) {
+        this.letters = [];
+        this.layout();
+      }
+      this._isDemo = false;
+    }
+    shareLink() {
+      const txt = this.liveText() || 'olympus';
+      const url = new URL(location.href);
+      url.search = '';
+      url.searchParams.set('t', txt.slice(0, 40));
+      url.searchParams.set('p', String(this.state.palette));
+      const str = url.toString();
+      try { history.replaceState(null, '', url.pathname + url.search); } catch (e) {}
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).catch(() => {});
+      }
+      if (this.shareBtn) {
+        this.shareBtn.textContent = 'COPIED';
+        clearTimeout(this._shareT);
+        this._shareT = setTimeout(() => { this.shareBtn.textContent = 'SHARE'; }, 1600);
+      }
     }
     mark() {
       this.lastKey = performance.now();
